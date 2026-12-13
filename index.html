@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Work Assist</title>
+<meta name="description" content="Share a tab or your screen with an AI helper. Get the answer first, the explanation after, read out loud, plus a tiny floating panel that stays on top.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%238b5cf6'/%3E%3Cpath d='M8 10h16v10H15l-5 4v-4H8z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:dark;--bg:#0b0a10;--p1:#13111b;--p2:#1d1a29;--line:#2c2742;--ink:#f3f0fb;--mute:#a49dbd;--ac:#8b5cf6;--ac2:#c4b5fd;--ok:#4ade80;--bad:#fb7185}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Sora,Inter,system-ui,sans-serif;line-height:1.05;margin:0;font-weight:700}
+p{margin:0}
+button,select{font:inherit;font-weight:500;color:var(--ink);background:var(--p2);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 16px;cursor:pointer}
+button:hover{border-color:var(--ac)}button:disabled{opacity:.55;cursor:default}
+.btn{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
+:focus-visible{outline:2px solid var(--ac2);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+kbd{display:inline-block;font:600 13px/1 Inter,sans-serif;padding:5px 8px;margin:0 2px;border:1px solid var(--line);border-bottom-width:3px;border-radius:7px;background:var(--p2);color:var(--ink)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--p1);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.bar{display:flex;align-items:center;gap:12px;min-height:64px;flex-wrap:wrap;padding-block:8px}
+.brand{display:flex;align-items:center;gap:10px;font:700 19px/1 Sora,sans-serif;margin-inline-end:auto}
+.brand svg{flex:none}
+.pill{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mute);flex:none}
+.pill.ok::before{background:var(--ok)}.pill.bad::before{background:var(--bad)}
+</style>
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#8b5cf6"/><path d="M8 10h16v10H15l-5 4v-4H8z" fill="#fff"/><path d="M12.5 15.2l2.3 2.3 4.7-4.7" stroke="#8b5cf6" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Work Assist</span></div>
+    <span id="aiStatus" class="pill">Loading AI…</span>
+    <button id="signin" hidden>Connect AI (free)</button>
+    <button id="pipTop" class="btn">Open floating panel</button>
+  </div>
+</header>
+
+<style>
+.app{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;padding-block:32px 44px}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}}
+.cap h1{font-size:clamp(32px,4.4vw,48px);margin-bottom:12px}
+.sub{color:var(--mute);max-width:62ch;margin-bottom:20px}
+.screen{position:relative;display:grid;place-items:center;aspect-ratio:16/9;border:2px dashed var(--line);border-radius:20px;background:var(--p1);overflow:hidden;text-align:center}
+.screen.live{border-style:solid;border-color:var(--ac)}
+.screen video,.screen img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.ph{display:grid;gap:12px;justify-items:center;padding:20px;color:var(--mute)}
+.ph strong{color:var(--ink);font:700 22px/1.2 Sora,sans-serif}
+.live-tag{position:absolute;top:12px;inset-inline-start:12px;background:#000c;color:var(--ok);font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px}
+textarea{display:block;width:100%;margin-top:14px;font:16px/1.5 Inter,sans-serif;color:var(--ink);background:var(--p1);border:1px solid var(--line);border-radius:14px;padding:12px 14px;resize:vertical}
+textarea::placeholder{color:#7d7698}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.tog{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);min-height:44px;cursor:pointer}
+.tog input{width:18px;height:18px;accent-color:var(--ac)}
+.msg{font-size:14px;color:var(--ac2);margin-top:8px}
+.note{font-size:13px;color:var(--mute);margin-top:14px;max-width:65ch}
+.card{background:var(--p1);border:1px solid var(--line);border-radius:20px;padding:22px}
+.lab{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;color:var(--ac2)}
+.spk{font-weight:500;color:var(--ok);font-size:13px}
+.ans{font:600 clamp(22px,2.6vw,30px)/1.25 Sora,sans-serif;margin:10px 0 16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ans.idle{color:#6f6889}
+details{border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:600;color:var(--ac2);min-height:32px}
+.exp{color:#d8d2ea;white-space:pre-wrap;margin-top:8px;overflow-wrap:anywhere}
+.exp:empty::before{content:"The why behind the answer shows up here.";color:#6f6889}
+.set{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px;font-size:14px;color:var(--mute)}
+.set select{min-height:40px;font-size:14px;max-width:100%}
+.hist{margin-top:22px}
+.hist h3{font-size:18px;margin-bottom:10px}
+.hist ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.hist button{width:100%;text-align:start;display:grid;gap:2px;padding:10px 14px;background:var(--p1)}
+.hist button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist small{color:var(--mute);font-size:13px}
+.empty{color:var(--mute);font-size:14px}
+</style>
+<main class="wrap app">
+  <section class="cap">
+    <h1>Answer what's on your screen</h1>
+    <p class="sub">Share a tab or your whole screen, open the floating panel, and go back to work. Press Get answer and you get the answer first, the explanation after, read out loud.</p>
+    <div id="screen" class="screen">
+      <video id="vid" autoplay muted playsinline hidden></video>
+      <img id="shot" alt="Pasted screenshot" hidden>
+      <span id="liveTag" class="live-tag" hidden>Sharing</span>
+      <div class="ph" id="ph">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#c4b5fd" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M12 7v6M9 10l3-3 3 3"/></svg>
+        <strong>Nothing shared yet</strong>
+        <button id="shareBig" class="btn">Share a tab or screen</button>
+        <span>or paste a screenshot with <kbd>Ctrl</kbd><kbd>V</kbd></span>
+      </div>
+    </div>
+    <div class="row">
+      <button id="go" class="btn">Get answer</button>
+      <button id="share">Share a tab or screen</button>
+      <button id="pip">Open floating panel</button>
+    </div>
+    <div class="row">
+      <label class="tog"><input type="checkbox" id="watch"> Auto: answer when the screen changes</label>
+    </div>
+    <textarea id="q" rows="2" placeholder="Optional: type a question, or a note like “write a reply to this email”"></textarea>
+    <p id="msg" class="msg" role="status" hidden></p>
+    <p class="note">The AI runs through Puter, so there's no API key. The first time, you sign in with a free Puter account. A picture of what you share is sent to the AI only when you press Get answer, or when Auto is on.</p>
+  </section>
+
+  <section class="out">
+    <div class="card">
+      <div class="lab">Answer <span class="spk" hidden>Reading out loud…</span></div>
+      <div class="ans idle" data-o="ans">Your answer will show up here.</div>
+      <details open><summary>Explanation</summary><div class="exp" data-o="exp"></div></details>
+      <div class="row">
+        <label class="tog"><input type="checkbox" id="read" checked> Read answers aloud</label>
+        <label class="tog"><input type="checkbox" id="readExp"> Read the explanation too</label>
+      </div>
+      <div class="row">
+        <button id="replay">Replay</button>
+        <button id="stop">Stop</button>
+        <button id="copy">Copy</button>
+      </div>
+      <div class="set"><label for="voice">Voice</label><select id="voice"><option value="">Default voice</option></select></div>
+    </div>
+    <div class="hist">
+      <h3>Recent answers</h3>
+      <ol id="hist"></ol>
+    </div>
+  </section>
+</main>
+
+<style>
+.how{background:var(--p1);border-top:1px solid var(--line);padding-block:48px}
+.how h2{font-size:clamp(28px,3.4vw,40px);margin-bottom:24px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px}
+.st{background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:22px;display:grid;gap:10px;align-content:start}
+.st h3{font-size:22px}
+.st p{color:var(--mute)}
+.ico{height:40px;display:flex;align-items:center}
+</style>
+<section class="how">
+  <div class="wrap">
+    <h2>Share, float, listen</h2>
+    <div class="steps">
+      <div class="st"><div class="ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#c4b5fd" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div><h3>Share</h3><p>Pick the tab, window or screen you're working on. Work Assist sees it live while you stay over there.</p></div>
+      <div class="st"><div class="ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#c4b5fd" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="15" rx="2"/><rect x="12" y="11" width="8" height="6" rx="1" fill="#8b5cf6" stroke="none"/></svg></div><h3>Float</h3><p>The floating panel stays on top of every window. Press Get answer on it whenever a question comes up.</p></div>
+      <div class="st"><div class="ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#c4b5fd" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></div><h3>Listen</h3><p>The answer is read out loud and shown first. Open the explanation on the panel when you want the why.</p></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.band{background:var(--ac);color:#fff;padding-block:40px}
+.fl{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;align-items:center}
+.band h2{font-size:clamp(28px,3.4vw,40px)}
+.band p{color:#f1ecff;max-width:60ch;margin-top:10px}
+.band .btn{background:#fff;color:#3b1d8f;border-color:#fff}
+@media(max-width:760px){.fl{grid-template-columns:minmax(0,1fr)}}
+.foot{padding-block:24px;color:var(--mute);font-size:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+</style>
+<section class="band">
+  <div class="wrap fl">
+    <div>
+      <h2>Tiny floating panel</h2>
+      <p>A small always-on-top window with Get answer, the answer, and a button for the explanation. It floats over other tabs and apps, so you never have to come back here. Works in Chrome and Edge on a computer.</p>
+    </div>
+    <div><button id="pipBand" class="btn">Open floating panel</button></div>
+  </div>
+</section>
+<footer class="wrap foot"><span>Work Assist</span><span>Made by Vision</span></footer>
+
+<style>
+.mini{display:grid;gap:8px;padding:10px;font-size:14px}
+.mhead{display:flex;align-items:center;gap:8px;font:700 14px/1 Sora,sans-serif}
+.mhead span{margin-inline-end:auto}
+.mthumb{width:100%;aspect-ratio:16/9;border-radius:10px;background:#000;object-fit:contain;border:1px solid var(--line)}
+.mini .btn{width:100%;min-height:46px;font-size:16px}
+.mini .ans{font-size:17px;margin:0}
+.mini details{padding-top:6px}
+.mini .tog{min-height:32px;font-size:13px}
+.mini .row{margin-top:0;gap:6px}
+.mini .row button{min-height:34px;padding:0 12px;font-size:13px}
+.mini .msg{margin:0;font-size:13px}
+.pipbody{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+</style>
+<div id="mini" class="mini" hidden>
+  <div class="mhead"><svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#8b5cf6"/><path d="M8 10h16v10H15l-5 4v-4H8z" fill="#fff"/></svg><span>Work Assist</span><span class="spk" hidden>Speaking…</span></div>
+  <video id="mvid" class="mthumb" autoplay muted playsinline hidden></video>
+  <button id="mgo" class="btn">Get answer</button>
+  <p id="mmsg" class="msg" hidden></p>
+  <div class="ans idle" data-o="ans">Your answer will show up here.</div>
+  <details><summary>Show explanation</summary><div class="exp" data-o="exp"></div></details>
+  <div class="row">
+    <label class="tog"><input type="checkbox" id="mwatch"> Auto</label>
+    <label class="tog"><input type="checkbox" id="mread" checked> Read aloud</label>
+    <button id="mstop">Stop</button>
+    <button id="mshare">Share</button>
+  </div>
+</div>
+
+<script src="https://js.puter.com/v2/"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const vid=$('vid'),mvid=$('mvid'),shot=$('shot'),ph=$('ph'),screenEl=$('screen'),liveTag=$('liveTag'),q=$('q'),msg=$('msg'),mmsg=$('mmsg'),mini=$('mini');
+const watch=$('watch'),mwatch=$('mwatch'),read=$('read'),mread=$('mread'),readExp=$('readExp'),voiceSel=$('voice');
+const outs=[...document.querySelectorAll('[data-o]')],spks=[...document.querySelectorAll('.spk')];
+const goBtns=[$('go'),$('mgo')];
+const S={stream:null,img:null,url:'',busy:false,last:null,hist:[],pip:null,timer:0,prevSig:null,doneSig:null,lastRun:0,runId:0};
+
+/* ---------- settings ---------- */
+const KEY='workassist.site.v1';
+const cfg=(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){return {}}})();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({read:read.checked,readExp:readExp.checked,voice:voiceSel.value}))}catch(e){}};
+if('read' in cfg){read.checked=mread.checked=!!cfg.read}
+if('readExp' in cfg)readExp.checked=!!cfg.readExp;
+const pair=(a,b,fn)=>{a.addEventListener('change',()=>{b.checked=a.checked;fn&&fn();save()});b.addEventListener('change',()=>{a.checked=b.checked;fn&&fn();save()})};
+pair(read,mread,()=>{if(!read.checked)stopTalk()});
+pair(watch,mwatch,()=>setWatch());
+readExp.addEventListener('change',save);
+
+let flashT=0;
+const flash=t=>{[msg,mmsg].forEach(m=>{m.textContent=t;m.hidden=false});clearTimeout(flashT);flashT=setTimeout(()=>{msg.hidden=mmsg.hidden=true},5000)};
+
+/* ---------- AI (Puter) ---------- */
+const P=()=>window.puter;
+function signedIn(){try{return !!(P()&&P().auth.isSignedIn())}catch(e){return false}}
+function aiStatus(){
+  const s=$('aiStatus'),b=$('signin');
+  if(!P()){s.textContent='AI didn’t load. Check your connection and reload';s.className='pill bad';b.hidden=true;return}
+  if(signedIn()){s.textContent='AI ready';s.className='pill ok';b.hidden=true}
+  else{s.textContent='AI not connected';s.className='pill';b.hidden=false}
+}
+async function signIn(){
+  try{await P().auth.signIn();}catch(e){flash('Sign-in didn’t finish. Press Connect AI to try again.')}
+  aiStatus();return signedIn();
+}
+$('signin').addEventListener('click',signIn);
+setTimeout(aiStatus,300);
+
+function prompt(note){
+  return `You are Work Assist, a helper for someone in the middle of their work. The attached image shows their screen.
+Find the main question, task or problem on it and solve it. If several are visible, pick the one that looks selected, highlighted or most recent; if they're all equal, answer each on its own numbered line.${note?`\nTheir note: """${note}"""`:''}
+Reply in exactly this format and nothing else:
+ANSWER: the direct answer, as short as it can be: a word, a number, the correct option with its letter, a short reply they can paste, or one or two sentences.
+EXPLANATION: why that is the answer, in 2 to 5 plain sentences. Show the working for any maths.
+If you cannot find a question or task, write after ANSWER: what you see in one sentence and ask what they want help with.`;
+}
+function textPrompt(t){
+  return `You are Work Assist, a helper for someone in the middle of their work. They asked:\n"""${t}"""\nReply in exactly this format and nothing else:\nANSWER: the direct answer, as short as it can be.\nEXPLANATION: why, in 2 to 5 plain sentences. Show the working for any maths.`;
+}
+function parse(t){
+  t=String(t||'');
+  const i=t.search(/EXPLANATION\s*:/i);
+  let a=i<0?t:t.slice(0,i),x=i<0?'':t.slice(i).replace(/^EXPLANATION\s*:\s*/i,'');
+  a=a.replace(/^\s*\**ANSWER\**\s*:\s*/i,'').replace(/\*\*/g,'').trim();
+  return {a,x:x.replace(/\*\*/g,'').trim()};
+}
+function show(a,x,busy){
+  outs.forEach(el=>{
+    if(el.dataset.o==='ans'){el.textContent=a==null?'Your answer will show up here.':a;el.classList.toggle('idle',a==null||!!busy)}
+    else el.textContent=x||'';
+  });
+}
+const textOf=v=>typeof v==='string'?v:(v&&(v.message&&v.message.content!==undefined?(Array.isArray(v.message.content)?v.message.content.map(c=>c.text||'').join(''):String(v.message.content)):v.text||String(v)));
+
+async function ask(promptText,file){
+  const p=P();
+  let acc='';
+  const go=async media=>{
+    const resp=media?await p.ai.chat(promptText,media,false,{stream:true}):await p.ai.chat(promptText,{stream:true});
+    if(resp&&typeof resp[Symbol.asyncIterator]==='function'){
+      for await(const part of resp){if(part&&part.text&&(!part.type||part.type==='text')){acc+=part.text;const r=parse(acc);show(r.a||'Thinking…',r.x,!r.a)}}
+      return acc;
+    }
+    return textOf(resp);
+  };
+  if(!file)return go(null);
+  try{return await go(file)}
+  catch(e){acc='';const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(file)});return go(url)}
+}
+
+/* ---------- capturing the shared screen ---------- */
+async function startShare(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){flash('This browser can’t share a screen. Use Chrome or Edge on a computer, or paste a screenshot.');return false}
+  try{
+    const st=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:5},audio:false,selfBrowserSurface:'exclude',surfaceSwitching:'include'});
+    stopShare(true);
+    S.stream=st;
+    vid.srcObject=st;mvid.srcObject=st;vid.hidden=false;mvid.hidden=false;liveTag.hidden=false;ph.hidden=true;shot.hidden=true;
+    screenEl.classList.add('live');
+    S.img=null;S.doneSig=null;S.prevSig=null;
+    st.getVideoTracks()[0].addEventListener('ended',()=>stopShare());
+    shareLabels();
+    return true;
+  }catch(e){
+    if(e&&e.name!=='NotAllowedError')flash('Couldn’t start sharing: '+(e.message||e.name));
+    return false;
+  }
+}
+function stopShare(quiet){
+  if(S.stream){S.stream.getTracks().forEach(t=>t.stop());S.stream=null}
+  vid.srcObject=null;mvid.srcObject=null;vid.hidden=true;mvid.hidden=true;liveTag.hidden=true;screenEl.classList.remove('live');
+  if(!S.img)ph.hidden=false;
+  if(!quiet){shareLabels();if(watch.checked){watch.checked=mwatch.checked=false;setWatch()}}
+}
+function shareLabels(){
+  const on=!!S.stream;
+  $('share').textContent=on?'Stop sharing':'Share a tab or screen';
+  $('mshare').textContent=on?'Stop':'Share';
+}
+[$('share'),$('shareBig'),$('mshare')].forEach(b=>b.addEventListener('click',()=>{S.stream?stopShare():startShare()}));
+
+function source(){
+  const v=(S.pip&&mvid.readyState>=2)?mvid:vid;
+  if(S.stream&&v.readyState>=2&&v.videoWidth)return {el:v,w:v.videoWidth,h:v.videoHeight};
+  if(S.img&&shot.naturalWidth)return {el:shot,w:shot.naturalWidth,h:shot.naturalHeight};
+  return null;
+}
+function snap(){
+  const s=source();if(!s)return null;
+  const k=Math.min(1,1600/s.w),c=document.createElement('canvas');
+  c.width=Math.round(s.w*k);c.height=Math.round(s.h*k);
+  c.getContext('2d').drawImage(s.el,0,0,c.width,c.height);
+  return new Promise(r=>c.toBlob(b=>r(b?new File([b],'screen.jpg',{type:'image/jpeg'}):null),'image/jpeg',0.9));
+}
+function sig(){
+  const s=source();if(!s)return null;
+  const c=document.createElement('canvas');c.width=64;c.height=36;
+  const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(s.el,0,0,64,36);
+  const d=x.getImageData(0,0,64,36).data,o=new Uint8Array(64*36);
+  for(let i=0;i<o.length;i++)o[i]=(d[i*4]*3+d[i*4+1]*6+d[i*4+2])/10;
+  return o;
+}
+const diff=(a,b)=>{if(!a||!b)return 255;let t=0;for(let i=0;i<a.length;i++)t+=Math.abs(a[i]-b[i]);return t/a.length};
+
+/* ---------- getting an answer ---------- */
+async function getAnswer(auto){
+  if(S.busy)return;
+  if(!P()){flash('The AI didn’t load. Reload the page.');return}
+  if(!signedIn()){
+    if(auto)return;
+    const ok=await signIn();if(!ok)return;
+  }
+  const note=q.value.trim();
+  if(!S.stream&&!S.img&&!note){flash('Share a tab or screen first, or paste a screenshot.');return}
+  S.busy=true;const id=++S.runId;
+  goBtns.forEach(b=>{b.disabled=true;b.textContent='Working…'});
+  stopTalk();show('Thinking…','',true);
+  try{
+    const file=(S.stream||S.img)?await snap():null;
+    if(S.stream)S.doneSig=sig();
+    const raw=await ask(file?prompt(note):textPrompt(note),file);
+    if(id!==S.runId)return;
+    const r=parse(raw);
+    if(r.a){show(r.a,r.x);add(r.a,r.x);if(read.checked)talk(r.a,r.x)}
+    else show('No answer came back. Press Get answer to try again.','');
+  }catch(e){
+    const m=(e&&(e.message||e.error&&e.error.message||e.code))||'unknown error';
+    show(/insufficient|funds|credit|limit/i.test(String(m))?'Your free AI credit ran out for now. You can add more in your Puter account, or try again later.':'Something went wrong: '+m,'');
+  }finally{
+    S.busy=false;S.lastRun=Date.now();
+    goBtns.forEach(b=>{b.disabled=false;b.textContent='Get answer'});
+  }
+}
+goBtns.forEach(b=>b.addEventListener('click',()=>getAnswer(false)));
+q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();getAnswer(false)}});
+
+/* Auto mode: answer once the shared screen changes and then holds still. */
+function setWatch(){
+  const host=S.pip||window;
+  if(S.timer){try{S.timerHost.clearInterval(S.timer)}catch(e){}S.timer=0}
+  S.timerHost=host;
+  if(!watch.checked)return;
+  if(!S.stream){flash('Auto needs a shared tab or screen. Share one first.');watch.checked=mwatch.checked=false;return}
+  if(!signedIn()){flash('Connect the AI first, then turn on Auto.');watch.checked=mwatch.checked=false;return}
+  S.prevSig=null;
+  S.timer=host.setInterval(()=>{
+    if(!S.stream||S.busy)return;
+    const now=sig();if(!now)return;
+    const still=diff(now,S.prevSig)<3,changed=diff(now,S.doneSig)>10;
+    S.prevSig=now;
+    if(still&&changed&&Date.now()-S.lastRun>6000)getAnswer(true);
+  },2000);
+}
+
+/* ---------- paste or drop a screenshot ---------- */
+function setImage(f){
+  if(S.url)URL.revokeObjectURL(S.url);
+  S.url=URL.createObjectURL(f);
+  if(S.stream)stopShare();
+  S.img=f;shot.onload=()=>getAnswer(false);shot.src=S.url;shot.hidden=false;ph.hidden=true;
+}
+const onPaste=e=>{
+  const it=[...(e.clipboardData&&e.clipboardData.items||[])].find(i=>i.kind==='file'&&i.type.startsWith('image/'));
+  if(it){e.preventDefault();const f=it.getAsFile();if(f)setImage(f)}
+};
+document.addEventListener('paste',onPaste);
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>{e.preventDefault();const f=[...(e.dataTransfer&&e.dataTransfer.files||[])].find(f=>f.type.startsWith('image/'));if(f)setImage(f)});
+
+/* ---------- reading aloud ---------- */
+const synth=window.speechSynthesis;
+function voices(){
+  if(!synth)return;
+  const vs=synth.getVoices().filter(v=>/^en/i.test(v.lang));
+  const cur=voiceSel.value||cfg.voice||'';
+  voiceSel.innerHTML='<option value="">Default voice</option>';
+  vs.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')';voiceSel.append(o)});
+  voiceSel.value=vs.some(v=>v.name===cur)?cur:'';
+}
+if(synth){voices();synth.addEventListener('voiceschanged',voices)}else{['read','readExp','replay','stop','voice'].forEach(i=>{const el=$(i);(el.closest('label')||el).hidden=true})}
+voiceSel.addEventListener('change',save);
+function talk(a,x){
+  if(!synth)return;
+  synth.cancel();
+  const text=a+(readExp.checked&&x?'. '+x:'');
+  const parts=text.match(/[^.!?\n]+[.!?]*|\n+/g)||[text];
+  const v=synth.getVoices().find(v=>v.name===voiceSel.value);
+  let chunk='',chunks=[];
+  parts.forEach(p=>{if((chunk+p).length>180){if(chunk.trim())chunks.push(chunk);chunk=p}else chunk+=p});
+  if(chunk.trim())chunks.push(chunk);
+  chunks.forEach((c,i)=>{
+    const u=new SpeechSynthesisUtterance(c.trim());
+    if(v)u.voice=v;
+    u.onstart=()=>spks.forEach(s=>s.hidden=false);
+    if(i===chunks.length-1)u.onend=u.onerror=()=>spks.forEach(s=>s.hidden=true);
+    synth.speak(u);
+  });
+}
+function stopTalk(){if(synth)synth.cancel();spks.forEach(s=>s.hidden=true)}
+$('replay').addEventListener('click',()=>{if(S.last)talk(S.last.a,S.last.x);else flash('Nothing to read yet.')});
+[$('stop'),$('mstop')].forEach(b=>b.addEventListener('click',stopTalk));
+$('copy').addEventListener('click',async()=>{
+  if(!S.last){flash('Nothing to copy yet.');return}
+  try{await navigator.clipboard.writeText(S.last.a+(S.last.x?'\n\n'+S.last.x:''));flash('Copied.')}catch(e){flash('Copy was blocked. Select the text and copy it instead.')}
+});
+
+/* ---------- history (this visit only) ---------- */
+const histEl=$('hist');
+function add(a,x){S.last={a,x,t:new Date()};S.hist.unshift(S.last);S.hist=S.hist.slice(0,10);drawHist()}
+function drawHist(){
+  histEl.textContent='';
+  if(!S.hist.length){const li=document.createElement('li');li.className='empty';li.textContent='Answers from this visit show up here.';histEl.append(li);return}
+  S.hist.forEach(h=>{
+    const li=document.createElement('li'),b=document.createElement('button'),s=document.createElement('span'),sm=document.createElement('small');
+    s.textContent=h.a;sm.textContent=h.t.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+    b.append(s,sm);b.addEventListener('click',()=>{S.last=h;show(h.a,h.x)});
+    li.append(b);histEl.append(li);
+  });
+}
+drawHist();
+
+/* ---------- floating panel (Document Picture-in-Picture) ---------- */
+async function openPip(){
+  if(S.pip){S.pip.focus();return}
+  if(!('documentPictureInPicture' in window)){flash('The floating panel needs Chrome or Edge on a computer.');return}
+  try{
+    const pw=await documentPictureInPicture.requestWindow({width:340,height:S.stream?470:330});
+    [...document.styleSheets].forEach(ss=>{
+      try{const st=pw.document.createElement('style');st.textContent=[...ss.cssRules].map(r=>r.cssText).join('\n');pw.document.head.append(st)}
+      catch(e){if(ss.href){const l=pw.document.createElement('link');l.rel='stylesheet';l.href=ss.href;pw.document.head.append(l)}}
+    });
+    pw.document.title='Work Assist';
+    pw.document.body.className='pipbody';
+    mini.hidden=false;pw.document.body.append(mini);
+    if(S.stream){mvid.srcObject=S.stream;mvid.play().catch(()=>{})}
+    pw.document.addEventListener('paste',onPaste);
+    pw.document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.tagName!=='BUTTON'&&e.target.tagName!=='INPUT'){e.preventDefault();getAnswer(false)}});
+    S.pip=pw;setWatch();
+    pw.addEventListener('pagehide',()=>{mini.hidden=true;document.body.append(mini);S.pip=null;setWatch()});
+  }catch(e){flash('Couldn’t open the floating panel: '+(e.message||e.name))}
+}
+[$('pip'),$('pipTop'),$('pipBand')].forEach(b=>b.addEventListener('click',openPip));
+}
+</script>
+</body>
+</html>
